@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ito</title>
+<style>
+body{margin:0;background:#1f2a5c;color:#fff;font:16px/1.6 "Hiragino Maru Gothic ProN",sans-serif}
+main{max-width:440px;margin:auto;padding:16px}
+h1{text-align:center;font-size:40px;margin:8px;border-bottom:3px solid #e8483f}
+button,input,select{font:inherit;width:100%;box-sizing:border-box;padding:11px;margin:5px 0;border:0;border-radius:8px}
+button{background:#e8483f;color:#fff;font-weight:bold}
+button.sub{background:#48558f}
+button:disabled{opacity:.4}
+ul{list-style:none;padding:0;position:relative}
+ul.line::before{content:"";position:absolute;left:24px;top:0;bottom:0;border-left:3px solid #e8483f}
+li{position:relative;display:flex;gap:8px;align-items:center;background:#fff;color:#1f2a5c;border-radius:10px;margin:8px 0;padding:6px 10px}
+li span{flex:1}
+li button{width:44px}
+.grip{touch-action:none;cursor:grab;font-size:24px;padding:0 8px;background:#fff}
+.num{font-size:28px;font-weight:bold}
+.ng{outline:4px solid #e8483f}
+</style>
+</head>
+<body>
+<main id="app">読み込み中…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ▼ Supabaseの「Project URL」と「anon public」キーに書き換える（service_roleキーは禁止）
+const URL_ = 'https://itxekxhkdzhbzwnkvhit.supabase.co', KEY = 'sb_publishable_hDaOtZm3VB1u6PBGLNx8BA_6n5nvSc9';
+
+const TOPICS = {
+  食べ物:['子どもが好きな食べ物','ごちそうだと思う料理','夜中に食べたいもの','高級だと思う食べ物'],
+  日常生活:['朝起きてがっかりすること','家にあると便利なもの','面倒な家事','ちょっとした幸せ'],
+  恋愛:['キュンとする行動','理想のデート','冷める瞬間','もらって嬉しいプレゼント'],
+  仕事:['人気の職業','職場で嬉しい出来事','大変そうな仕事','会社にほしい制度'],
+  趣味:['お金がかかる趣味','夢中になれること','休日の過ごし方','始めてみたい習い事'],
+  動物:['強そうな動物','かわいい生き物','飼いたい動物','出会いたくない生き物'],
+  旅行:['行ってみたい場所','絶対に住みたくない場所','旅行の持ち物の大事さ','無人島に持っていきたいもの'],
+  エンタメ:['盛り上がる曲のジャンル','人気の遊び','なりたい有名な役割','ほしい超能力'],
+  感情:['テンションが上がる出来事','怖いもの','恥ずかしいこと','人生で嬉しい瞬間'],
+  価値観:['人生で大切なもの','かっこいいと思う行動','許せないこと','贅沢だと思うこと']
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let sb, ch, S, code = new URLSearchParams(location.search).get('room'), view = 'top', drag = null, last = '';
+
+async function call(act, a = {}) {
+  const { data, error } = await sb.rpc('ito', { act, c: code, a });
+  if (error) throw error;
+  return data;
+}
+// 操作して、他の人にも知らせる
+async function act(name, a) {
+  try {
+    S = await call(name, a) || S; // 退出・終了は戻り値なし
+    ch?.send({ type: 'broadcast', event: 'u', payload: {} });
+  } catch (e) { alert(e.message); }
+  render();
+}
+async function sync() {
+  if (!code || view !== 'room' || drag !== null) return;
+  try { S = await call('state'); render(); }
+  catch (e) { if (/ルーム|参加/.test(e.message)) home(); }
+}
+function enter(data) {
+  S = data; code = data.code; view = 'room';
+  history.replaceState(null, '', '?room=' + code);
+  ch = sb.channel('ito-' + code).on('broadcast', { event: 'u' }, sync).subscribe();
+  render();
+}
+function home() {
+  if (ch) sb.removeChannel(ch);
+  ch = S = code = null; view = 'top'; last = '';
+  history.replaceState(null, '', location.pathname);
+  render();
+}
+
+const btn = (label, js, cls = '', off) => `<button class="${cls}" onclick="${js}" ${off ? 'disabled' : ''}>${label}</button>`;
+const options = (list, sel) => list.map(v => `<option ${v == sel ? 'selected' : ''}>${v}</option>`).join('');
+const settings = (max, per, cat) => `<label>人数<select id="max">${options([2,3,4,5,6,7,8], max)}</select></label>
+<label>1人のカード枚数<select id="per">${options([1,2,3], per)}</select></label>
+<label>お題<select id="cat">${options(['ランダム', ...Object.keys(TOPICS)], cat)}</select></label>`;
+const form = () => ({ name: $('name')?.value.trim(), max: +$('max')?.value, per: +$('per')?.value, cat: $('cat')?.value });
+
+async function join(create) {
+  const a = form();
+  if (!a.name) return alert('名前を入力してください');
+  code = create ? null : $('code').value.trim().toUpperCase();
+  try { enter(await call(create ? 'create' : 'join', a)); } catch (e) { alert(e.message); }
+}
+function go(v) { view = v; last = ''; render(); }
+function start() {
+  const list = TOPICS[S.cat] || Object.values(TOPICS).flat();
+  const rest = list.filter(t => t !== S.topic);
+  act('start', { topic: rest[Math.random() * rest.length | 0] });
+}
+function move(from, to) {
+  const o = S.cards.map(c => c.id);
+  if (to < 0 || to >= o.length || from === to) return;
+  o.splice(to, 0, ...o.splice(from, 1));
+  act('order', { order: o });
+}
+
+function render() {
+  let h = '<h1>ito</h1>';
+  if (view === 'top') h += btn('ゲームを始める', "go('create')") + btn('ルームに参加する', "go('join')") + btn('ルール説明', "go('rule')", 'sub');
+  else if (view === 'rule') h += '<p>1〜100の数字カードが配られます。数字は言わず、お題に沿った言葉で大きさを伝えます（大きいほど度合いが高い）。相談して全カードを小さい順（上→下）に並べ、全部合えば成功です。</p>' + btn('戻る', 'home()', 'sub');
+  else if (view !== 'room') h += `<input id="name" maxlength="12" placeholder="あなたの名前">` +
+    (view === 'create' ? settings(2, 2, 'ランダム') + btn('ルームを作成', 'join(true)')
+      : `<input id="code" maxlength="6" placeholder="ルームコード" value="${esc(code || '')}">` + btn('参加する', 'join(false)')) + btn('戻る', 'home()', 'sub');
+  else h += room();
+  if (h !== last) $('app').innerHTML = last = h; // 変化がなければ入力を保つ
+}
+
+function room() {
+  const host = S.host === S.me, me = S.players.find(p => p.uid === S.me);
+  const names = Object.fromEntries(S.players.map(p => [p.uid, esc(p.name)]));
+  const members = `<ul>${S.players.map(p => `<li><span>${names[p.uid]}${p.uid === S.host ? '（ホスト）' : ''} ${S.status === 'play' && p.ready ? '✅確定' : ''}</span>${host && p.uid !== S.me ? `<button onclick="confirm('退出させますか？')&&act('kick',{uid:'${p.uid}'})">×</button>` : ''}</li>`).join('')}</ul>`;
+  const leave = btn('退出する', "act('leave').then(home)", 'sub') + (host ? btn('ルームを終了する', "confirm('終了しますか？')&&act('end').then(home)", 'sub') : '');
+
+  if (S.status === 'lobby') return `<p>ルームコード <b class="num">${S.code}</b></p>` +
+    btn('招待URLをコピー', "navigator.clipboard.writeText(location.href).then(()=>alert('コピーしました'))", 'sub') +
+    `<p>参加者 ${S.players.length}/${S.max}人</p>` + members +
+    (host ? settings(S.max, S.per, S.cat) + btn('設定を保存', "act('config',form())", 'sub') + btn('ゲーム開始', 'start()', '', S.players.length < 2) : '<p>ホストの開始を待っています</p>') + leave;
+
+  let h = `<h2>お題：${esc(S.topic)}</h2>`;
+  if (S.status === 'play') {
+    const mine = S.cards.filter(c => c.uid === S.me).map(c => c.num).sort((a, b) => a - b);
+    h += `<p>あなたの数字 <span class="num">${mine.join('・')}</span><br>上が小、下が大。⠿をドラッグか矢印で移動</p><ul class="line">` +
+      S.cards.map((c, i) => `<li data-i="${i}"><b class="grip" onpointerdown="drag=${i};event.preventDefault()">⠿</b><span>${names[c.uid]} ${c.uid === S.me ? `<b class="num">${c.num}</b>` : '？'}</span><button onclick="move(${i},${i - 1})">↑</button><button onclick="move(${i},${i + 1})">↓</button></li>`).join('') +
+      '</ul>' + btn(me.ready ? '確定を取り消す' : 'この順番で確定', `act('ready',{v:${!me.ready},ver:${S.ver}})`) +
+      (host ? btn('答え合わせ', "act('open')", '', !S.players.every(p => p.ready)) : '') + members;
+  } else {
+    const right = S.cards.map(c => c.num).sort((a, b) => a - b);
+    const hit = S.cards.filter((c, i) => c.num === right[i]).length;
+    const ok = hit === right.length;
+    h += `<h2>${ok ? '🎉 成功！' : '失敗…'}</h2><p>正解率 ${right.length ? Math.round(hit / right.length * 100) : 0}%<br>正解：${right.join(' → ')}</p><p>並べた順（赤枠が間違い）</p><ul class="line">` +
+      S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}"><b class="num">${c.num}</b><span>${names[c.uid]}</span></li>`).join('') + '</ul>' +
+      (host ? btn('次のお題で遊ぶ', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p>ホストの操作を待っています</p>');
+  }
+  return h + leave;
+}
+
+addEventListener('pointerup', e => {
+  if (drag === null) return;
+  const from = drag, li = document.elementFromPoint(e.clientX, e.clientY)?.closest('li[data-i]');
+  drag = null;
+  if (li) move(from, +li.dataset.i);
+});
+addEventListener('pointercancel', () => drag = null);
+
+(async () => {
+  try {
+    sb = supabase.createClient(URL_, KEY);
+    if (!(await sb.auth.getSession()).data.session) {
+      const { error } = await sb.auth.signInAnonymously();
+      if (error) throw error;
+    }
+  } catch (e) { $('app').textContent = '接続できません。Supabaseの設定を確認してください：' + e.message; return; }
+  if (code) {
+    try { enter(await call('state')); } catch { go('join'); } // 再読み込みは自動復帰
+  } else render();
+  setInterval(sync, 3000);
+})();
+</script>
+</body>
+</html>
