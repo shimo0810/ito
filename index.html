@@ -55,13 +55,16 @@ li button{width:40px;padding:6px 0}
 .stage #table .card small{font-size:19px}
 .stage #table .card i{font-size:22px}
 .stage .hand{position:absolute;left:0;right:0;bottom:2%;margin:0;gap:0;min-height:0;align-items:flex-end}
-.stage .hand .piece{width:88px;margin:0 -3px}
+.stage .hand .piece{width:88px;margin:0 7px}
 .stage .hand .piece>small{display:none}
 .stage .hand .card{width:94px;height:136px}
 .stage .hand .piece:first-child{transform:rotate(-9deg)}
 .stage .hand .piece:last-child{transform:rotate(9deg)}
 .stage .hand .piece:only-child{transform:none}
 .stage em{align-self:center;text-shadow:0 1px 3px #000}
+.piece{position:relative}
+.memo{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:max-content;max-width:100%;box-sizing:border-box;padding:1px 2px;border-radius:5px;background:#fffef8;color:#222;font:bold 11px/1.2 sans-serif;text-align:center;overflow-wrap:anywhere;box-shadow:0 1px 3px #0008}
+.stage .hand .memo{bottom:12px;font-size:14px;max-width:80px}
 </style>
 </head>
 <body>
@@ -147,9 +150,10 @@ function move(id, at) {
   o.splice(at, 0, id);
   act('order', { order: o });
 }
-const piece = c => `<span class="piece" data-id="${c.id}" onpointerdown="pick(event,this)">${c.uid === S.me ? card(c.num) : '<b class="card back"></b>'}<small>${esc(S.players.find(p => p.uid === c.uid).name)}</small></span>`;
+const piece = c => `<span class="piece" data-id="${c.id}" onpointerdown="pick(event,this)">${c.uid === S.me ? card(c.num) : '<b class="card back"></b>'}${c.hint ? `<b class="memo">${esc(c.hint)}</b>` : ''}<small>${esc(S.players.find(p => p.uid === c.uid).name)}</small></span>`;
 function pick(e, el) {
   e.preventDefault();
+  document.activeElement?.blur();
   const ghost = el.cloneNode(true);
   ghost.className = 'piece ghost';
   document.body.append(ghost);
@@ -160,6 +164,7 @@ function follow(e) {
   if (drag) Object.assign(drag.ghost.style, { left: e.clientX + 'px', top: e.clientY + 'px' });
 }
 function render() {
+  if (document.activeElement?.className === 'word') return; // 入力中は画面を作り直さない
   let h = '<h1>ito</h1>';
   if (view === 'top') h += btn('ゲームを始める', "go('create')") + btn('ルームに参加する', "go('join')") + btn('ルール説明', "go('rule')", 'sub');
   else if (view === 'rule') h += '<p>1〜100の数字カードが配られます。数字は言わず、お題に沿った言葉で大きさを伝えます（大きいほど度合いが高い）。相談して全カードを小さい順（左→右）に並べ、全部合えば成功です。</p>' + btn('戻る', 'home()', 'sub');
@@ -186,6 +191,7 @@ function room() {
     const table = S.cards.filter(c => c.on), hand = S.cards.filter(c => !c.on && c.uid === S.me).sort((a, b) => a.num - b.num);
     const all = table.length === S.cards.length;
     h += `<p>カードを持ってテーブルへ。左が小、右が大</p><div class="stage"><div id="table">${table.map(piece).join('') || '<em>ここに置く</em>'}</div><div class="hand">${hand.map(piece).join('')}</div></div>` +
+      S.cards.filter(c => c.uid === S.me).sort((a, b) => a.num - b.num).map(c => `<input class="word" maxlength="12" placeholder="${c.num}のカードに書く言葉" value="${esc(c.hint || '')}" onchange="act('hint',{id:${c.id},text:this.value})" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()">`).join('') +
       btn(me.ready ? '確定を取り消す' : 'この順番で確定', `act('ready',{v:${!me.ready},ver:${S.ver}})`, '', !all) +
       (host ? btn('答え合わせ', "act('open')", '', !all || !S.players.every(p => p.ready)) : '') + members;
   } else {
@@ -193,7 +199,7 @@ function room() {
     const hit = S.cards.filter((c, i) => c.num === right[i]).length;
     const ok = hit === right.length;
     h += `<h2>${ok ? '🎉 成功！' : '失敗…'}</h2><p>正解率 ${right.length ? Math.round(hit / right.length * 100) : 0}%<br>正解：${right.join(' → ')}</p><p>並べた順（赤枠が間違い）</p><ul class="line">` +
-      S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}">${card(c.num, 'mini')}<span>${names[c.uid]}</span></li>`).join('') + '</ul>' +
+      S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}">${card(c.num, 'mini')}<span>${names[c.uid]}　${esc(c.hint || '')}</span></li>`).join('') + '</ul>' +
       (host ? btn('次のお題で遊ぶ', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p>ホストの操作を待っています</p>');
   }
   return h + leave;
