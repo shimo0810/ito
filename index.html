@@ -6,28 +6,37 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ito</title>
 <style>
-body{margin:0;background:#1f2a5c;color:#fff;font:16px/1.6 "Hiragino Maru Gothic ProN",sans-serif}
-main{max-width:440px;margin:auto;padding:16px}
-h1{text-align:center;font-size:40px;margin:8px;border-bottom:3px solid #e8483f}
-button,input,select{font:inherit;width:100%;box-sizing:border-box;padding:11px;margin:5px 0;border:0;border-radius:8px}
-button{background:#e8483f;color:#fff;font-weight:bold}
-button.sub{background:#48558f}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#34346e,#12122b 70%) fixed;color:#f6f1e7;font:16px/1.7 "Hiragino Mincho ProN","Yu Mincho",serif}
+main{max-width:440px;margin:auto;padding:16px 18px 40px}
+h1{text-align:center;font-size:56px;letter-spacing:.3em;text-indent:.3em;margin:12px 0 20px;color:#f3d99b}
+h1::after{content:"";display:block;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7Q30-5 60 7T120 7' fill='none' stroke='%23e0524a' stroke-width='2.5'/%3E%3C/svg%3E")}
+h2{text-align:center;font-size:20px}
+button,input,select{font:inherit;width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border:1px solid #f3d99b66;border-radius:99px}
+input,select{background:#fffaf0;color:#222}
+button{background:linear-gradient(#e8625a,#b92f36);color:#fff;font-weight:bold;box-shadow:0 4px 10px #0006}
+button:active{transform:translateY(2px)}
+button.sub{background:#ffffff14;box-shadow:none}
 button:disabled{opacity:.4}
 ul{list-style:none;padding:0;position:relative}
-ul.line::before{content:"";position:absolute;left:24px;top:0;bottom:0;border-left:3px solid #e8483f}
-li{position:relative;display:flex;gap:8px;align-items:center;background:#fff;color:#1f2a5c;border-radius:10px;margin:8px 0;padding:6px 10px}
-li span{flex:1}
-li button{width:44px}
-.grip{touch-action:none;cursor:grab;font-size:24px;padding:0 8px;background:#fff}
-.num{font-size:28px;font-weight:bold}
-.ng{outline:4px solid #e8483f}
+ul.line::before{content:"";position:absolute;left:28px;top:0;bottom:0;border-left:3px solid #e0524a}
+li{position:relative;display:flex;gap:8px;align-items:center;background:#ffffff14;border:1px solid #ffffff26;border-radius:14px;margin:10px 0;padding:6px 10px}
+li span{flex:1;display:flex;align-items:center;gap:10px}
+li button{width:40px;padding:6px 0}
+.grip{touch-action:none;cursor:grab;font-size:24px;padding:0 8px;color:#f3d99b}
+.num{font-size:28px;color:#f3d99b}
+.card{display:inline-flex;flex:none;align-items:center;justify-content:center;width:92px;height:128px;border-radius:12px;background:#fffaf0;color:#23234f;font:bold 46px Georgia,serif;border:2px solid #c9a45c;box-shadow:inset 0 0 0 4px #fffaf0,inset 0 0 0 5px #c9a45c,0 6px 14px #0008;position:relative}
+.card::after{content:"";position:absolute;left:14%;right:14%;bottom:14%;height:2px;background:#e0524a;border-radius:2px;transform:rotate(-6deg)}
+.mini{width:42px;height:58px;font-size:20px;border-radius:7px;box-shadow:inset 0 0 0 2px #fffaf0,inset 0 0 0 3px #c9a45c,0 3px 6px #0008}
+.back{background:repeating-linear-gradient(45deg,#2b2b63 0 5px,#343478 5px 10px);box-shadow:0 3px 6px #0008}
+.hand{display:flex;justify-content:center;gap:12px;margin:10px}
+.ng{border:3px solid #ff6b60}
 </style>
 </head>
 <body>
 <main id="app">読み込み中…</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-// ▼ Supabaseの「Project URL」と「anon public」キーに書き換える（service_roleキーは禁止）
+// ▼ Supabaseの「Project URL」と「Publishable key」に書き換える（service_roleキーは禁止）
 const URL_ = 'https://itxekxhkdzhbzwnkvhit.supabase.co', KEY = 'sb_publishable_hDaOtZm3VB1u6PBGLNx8BA_6n5nvSc9';
 
 const TOPICS = {
@@ -129,8 +138,8 @@ function room() {
   let h = `<h2>お題：${esc(S.topic)}</h2>`;
   if (S.status === 'play') {
     const mine = S.cards.filter(c => c.uid === S.me).map(c => c.num).sort((a, b) => a - b);
-    h += `<p>あなたの数字 <span class="num">${mine.join('・')}</span><br>上が小、下が大。⠿をドラッグか矢印で移動</p><ul class="line">` +
-      S.cards.map((c, i) => `<li data-i="${i}"><b class="grip" onpointerdown="drag=${i};event.preventDefault()">⠿</b><span>${names[c.uid]} ${c.uid === S.me ? `<b class="num">${c.num}</b>` : '？'}</span><button onclick="move(${i},${i - 1})">↑</button><button onclick="move(${i},${i + 1})">↓</button></li>`).join('') +
+    h += `<div class="hand">${mine.map(n => `<b class="card">${n}</b>`).join('')}</div><p>あなたのカード。上が小、下が大。⠿をドラッグか矢印で移動</p><ul class="line">` +
+      S.cards.map((c, i) => `<li data-i="${i}"><b class="grip" onpointerdown="drag=${i};event.preventDefault()">⠿</b><span>${names[c.uid]} ${c.uid === S.me ? `<b class="card mini">${c.num}</b>` : '<b class="card mini back"></b>'}</span><button onclick="move(${i},${i - 1})">↑</button><button onclick="move(${i},${i + 1})">↓</button></li>`).join('') +
       '</ul>' + btn(me.ready ? '確定を取り消す' : 'この順番で確定', `act('ready',{v:${!me.ready},ver:${S.ver}})`) +
       (host ? btn('答え合わせ', "act('open')", '', !S.players.every(p => p.ready)) : '') + members;
   } else {
@@ -138,7 +147,7 @@ function room() {
     const hit = S.cards.filter((c, i) => c.num === right[i]).length;
     const ok = hit === right.length;
     h += `<h2>${ok ? '🎉 成功！' : '失敗…'}</h2><p>正解率 ${right.length ? Math.round(hit / right.length * 100) : 0}%<br>正解：${right.join(' → ')}</p><p>並べた順（赤枠が間違い）</p><ul class="line">` +
-      S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}"><b class="num">${c.num}</b><span>${names[c.uid]}</span></li>`).join('') + '</ul>' +
+      S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}"><b class="card mini">${c.num}</b><span>${names[c.uid]}</span></li>`).join('') + '</ul>' +
       (host ? btn('次のお題で遊ぶ', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p>ホストの操作を待っています</p>');
   }
   return h + leave;
