@@ -72,6 +72,11 @@ li button{width:40px;padding:6px 0}
 .stage .hand{bottom:1%;height:158px;align-items:flex-start}
 .stage .hand .card{width:84px;height:120px}
 .stage .hand .memo{font-size:13px;max-width:96px}
+.stage #table .piece{width:72px}
+.stage #table .memo{font-size:10px}
+.stage .hand{height:164px}
+.stage .hand .card{width:78px;height:108px}
+.stage .hand .memo{font-size:11px;max-width:96px}
 </style>
 </head>
 <body>
@@ -198,7 +203,7 @@ function room() {
     const table = S.cards.filter(c => c.on), hand = S.cards.filter(c => !c.on && c.uid === S.me).sort((a, b) => a.num - b.num);
     const all = table.length === S.cards.length;
     h += `<p>カードを持ってテーブルへ。左が小、右が大</p><div class="stage"><div id="table">${table.map(piece).join('') || '<em>ここに置く</em>'}</div><div class="hand">${hand.map(piece).join('')}</div></div>` +
-      S.cards.filter(c => c.uid === S.me).sort((a, b) => a.num - b.num).map(c => `<input class="word" maxlength="12" placeholder="${c.num}のカードに書く言葉" value="${esc(c.hint || '')}" onchange="act('hint',{id:${c.id},text:this.value})" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()">`).join('') +
+      S.cards.filter(c => c.uid === S.me).sort((a, b) => a.num - b.num).map(c => `<input class="word" maxlength="30" placeholder="${c.num}のカードに書く言葉" value="${esc(c.hint || '')}" onchange="act('hint',{id:${c.id},text:this.value})" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()">`).join('') +
       btn(me.ready ? '確定を取り消す' : 'この順番で確定', `act('ready',{v:${!me.ready},ver:${S.ver}})`, '', !all) +
       (host ? btn('答え合わせ', "act('open')", '', !all || !S.players.every(p => p.ready)) : '') + members;
   } else {
