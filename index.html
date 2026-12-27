@@ -133,7 +133,7 @@ function enter(data) {
 }
 function home() {
   if (ch) sb.removeChannel(ch);
-  ch = S = code = null; view = 'top'; last = '';
+  ch = S = code = null; pending = own = ''; view = 'top'; last = '';
   history.replaceState(null, '', location.pathname);
   render();
 }
@@ -154,14 +154,22 @@ async function join(create) {
 function go(v) { view = v; last = ''; render(); }
 let own = ''; // 自分で書いたお題
 const ownInput = () => `<input class="word" maxlength="40" placeholder="自分でお題を書く（空欄ならおまかせ）" value="${esc(own)}" oninput="own=this.value">`;
+let pending = ''; // 確認中のお題
+function randomTopic(not) {
+  const list = (TOPICS[S.cat] || Object.values(TOPICS).flat()).filter(t => t !== not);
+  return list[Math.random() * list.length | 0];
+}
 function start() {
   document.activeElement?.blur();
-  const text = own.trim();
-  own = '';
-  if (text) return act('start', { topic: text });
-  const list = TOPICS[S.cat] || Object.values(TOPICS).flat();
-  const rest = list.filter(t => t !== S.topic);
-  act('start', { topic: rest[Math.random() * rest.length | 0] });
+  pending = own.trim() || randomTopic(S.topic);
+  render();
+}
+function reroll() { own = ''; pending = randomTopic(pending); render(); }
+function cancelTopic() { pending = ''; render(); }
+async function begin() {
+  const topic = pending;
+  pending = own = '';
+  await act('start', { topic });
 }
 function move(id, at) {
   const o = S.cards.filter(c => c.on).map(c => c.id).filter(x => x !== id);
@@ -199,10 +207,13 @@ function room() {
   const members = `<ul>${S.players.map(p => `<li><span>${names[p.uid]}${p.uid === S.host ? '（ホスト）' : ''} ${S.status === 'play' && p.ready ? '✅確定' : ''}</span>${host && p.uid !== S.me ? `<button onclick="confirm('退出させますか？')&&act('kick',{uid:'${p.uid}'})">×</button>` : ''}</li>`).join('')}</ul>`;
   const leave = btn('退出する', "act('leave').then(home)", 'sub') + (host ? btn('ルームを終了する', "confirm('終了しますか？')&&act('end').then(home)", 'sub') : '');
 
+  if (pending && host && S.status !== 'play') return `<p style="text-align:center">このお題で始めますか？</p><h2>${esc(pending)}</h2>` +
+    btn('このお題で始める', 'begin()', '', S.players.length < 2) + btn('別のお題にする', 'reroll()', 'sub') + btn('戻る', 'cancelTopic()', 'sub');
+
   if (S.status === 'lobby') return `<p>ルームコード <b class="num">${S.code}</b></p>` +
     btn('招待URLをコピー', "navigator.clipboard.writeText(location.href).then(()=>alert('コピーしました'))", 'sub') +
     `<p>参加者 ${S.players.length}/${S.max}人</p>` + members +
-    (host ? settings(S.max, S.per, S.cat) + btn('設定を保存', "act('config',form())", 'sub') + ownInput() + btn('ゲーム開始', 'start()', '', S.players.length < 2) : '<p>ホストの開始を待っています</p>') + leave;
+    (host ? settings(S.max, S.per, S.cat) + btn('設定を保存', "act('config',form())", 'sub') + ownInput() + btn('お題を確認する', 'start()', '', S.players.length < 2) : '<p>ホストの開始を待っています</p>') + leave;
 
   let h = `<h2>お題：${esc(S.topic)}</h2>`;
   if (S.status === 'play') {
@@ -218,7 +229,7 @@ function room() {
     const ok = hit === right.length;
     h += `<h2>${ok ? '🎉 成功！' : '失敗…'}</h2><p>正解率 ${right.length ? Math.round(hit / right.length * 100) : 0}%<br>正解：${right.join(' → ')}</p><p>並べた順（赤枠が間違い）</p><ul class="line">` +
       S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}">${card(c.num, 'mini')}<span>${names[c.uid]}　${esc(c.hint || '')}</span></li>`).join('') + '</ul>' +
-      (host ? ownInput() + btn('次のお題で遊ぶ', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p>ホストの操作を待っています</p>');
+      (host ? ownInput() + btn('次のお題を確認する', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p>ホストの操作を待っています</p>');
   }
   return h + leave;
 }
