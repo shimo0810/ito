@@ -99,6 +99,16 @@ li button{width:40px;padding:6px 0}
 .stage #table .card{width:100%;max-width:60px;height:auto;aspect-ratio:160/182}
 .stage #table .piece>small{top:44px;max-width:100%;font-size:9px}
 .stage #table .memo{font-size:9px;padding:1px}
+.play{padding-top:4px}
+.play h2{font-size:16px;margin:2px 0;line-height:1.4}
+.words{display:flex;gap:6px}
+.words .word{flex:1;min-width:0;margin:4px 0;padding:6px 10px;font-size:16px}
+.play .stage{aspect-ratio:auto;height:clamp(380px,calc(100vh - 140px),520px);height:clamp(380px,calc(100svh - 140px),520px);background-position:center top}
+.play .stage #table{top:min(34vw,150px);bottom:136px;height:auto}
+.play .stage .hand{height:130px;bottom:2px}
+.play .stage .hand .card{width:82px;height:93px}
+.play .stage .hand .piece{width:92px}
+.play button{margin:4px 0;padding:9px}
 </style>
 </head>
 <body>
@@ -212,7 +222,9 @@ function follow(e) {
 }
 function render() {
   if (document.activeElement?.className === 'word') return; // 入力中は画面を作り直さない
-  let h = '<h1>ito</h1>';
+  const playing = view === 'room' && S.status === 'play';
+  $('app').classList.toggle('play', playing);
+  let h = playing ? '' : '<h1>ito</h1>';
   if (view === 'top') h += btn('ゲームを始める', "go('create')") + btn('ルームに参加する', "go('join')") + btn('ルール説明', "go('rule')", 'sub');
   else if (view === 'rule') h += '<p>1〜100の数字カードが配られます。数字は言わず、お題に沿った言葉で大きさを伝えます（大きいほど度合いが高い）。相談して全カードを小さい順（左→右）に並べ、全部合えば成功です。</p>' + btn('戻る', 'home()', 'sub');
   else if (view !== 'room') h += `<input id="name" maxlength="12" placeholder="あなたの名前">` +
@@ -240,8 +252,7 @@ function room() {
   if (S.status === 'play') {
     const table = S.cards.filter(c => c.on), hand = S.cards.filter(c => !c.on && c.uid === S.me).sort((a, b) => a.num - b.num);
     const all = table.length === S.cards.length;
-    h += `<p>カードを持ってテーブルへ。左が小、右が大</p><div class="stage"><div id="table">${table.map(piece).join('') || '<em>ここに置く</em>'}</div><div class="hand">${hand.map(piece).join('')}</div></div>` +
-      S.cards.filter(c => c.uid === S.me).sort((a, b) => a.num - b.num).map(c => `<input class="word" maxlength="30" placeholder="${c.num}のカードに書く言葉" value="${esc(c.hint || '')}" onchange="act('hint',{id:${c.id},text:this.value})" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()">`).join('') +
+    h += `<div class="words">${S.cards.filter(c => c.uid === S.me).sort((a, b) => a.num - b.num).map(c => `<input class="word" maxlength="30" placeholder="${c.num}の言葉" value="${esc(c.hint || '')}" onchange="act('hint',{id:${c.id},text:this.value})" onkeydown="if(event.key==='Enter'&&!event.isComposing)this.blur()">`).join('')}</div><div class="stage"><div id="table">${table.map(piece).join('') || '<em>ここに置く（左が小・右が大）</em>'}</div><div class="hand">${hand.map(piece).join('')}</div></div>` +
       btn(me.ready ? '確定を取り消す' : 'この順番で確定', `act('ready',{v:${!me.ready},ver:${S.ver}})`, '', !all) +
       (host ? btn('答え合わせ', "act('open')", '', !all || !S.players.every(p => p.ready)) : '') + members;
   } else {
