@@ -114,6 +114,11 @@ body:has(.play){background:#6b5679}
 .play h2{width:fit-content;margin:2px auto;padding:0 14px;border-radius:99px;background:#2a1f4a99}
 .play .stage{margin-top:64px;height:clamp(360px,calc(100vh - 250px),520px);height:clamp(360px,calc(100svh - 250px),520px)}
 button:disabled{opacity:1;background:#77727f;color:#e4e1e8;box-shadow:none}
+.say{width:fit-content;max-width:100%;margin:4px auto;padding:2px 14px;border-radius:14px;background:#2a1f4acc;text-align:center;font-weight:bold}
+.card.ng{outline:3px solid #ff5248}
+#table .piece{cursor:pointer}
+.flip .card{animation:flip .5s ease-out}
+@keyframes flip{from{transform:rotateY(90deg) scale(1.15)}to{transform:none}}
 </style>
 </head>
 <body>
@@ -164,7 +169,9 @@ async function sync() {
 function enter(data) {
   S = data; code = data.code; view = 'room';
   history.replaceState(null, '', '?room=' + code);
-  ch = sb.channel('ito-' + code).on('broadcast', { event: 'u' }, sync).subscribe();
+  ch = sb.channel('ito-' + code).on('broadcast', { event: 'u' }, sync).on('broadcast', { event: 'flip' }, ({ payload }) => {
+    payload.ids.forEach(i => shown.add(i)); fresh = payload.id; if (S) render();
+  }).subscribe();
   render();
 }
 function home() {
@@ -213,6 +220,14 @@ function move(id, at) {
   act('order', { order: o });
 }
 const piece = c => `<span class="piece" data-id="${c.id}" onpointerdown="pick(event,this)">${c.uid === S.me ? card(c.num) : '<b class="card back"></b>'}${c.hint ? `<b class="memo">${esc(c.hint)}</b>` : ''}<small>${esc(S.players.find(p => p.uid === c.uid).name)}</small></span>`;
+const shown = new Set(); // めくったカード（idは毎回変わる）
+let fresh = null;
+function flip(id) {
+  if (shown.has(id)) return;
+  shown.add(id); fresh = id;
+  ch?.send({ type: 'broadcast', event: 'flip', payload: { ids: [...shown], id } });
+  render();
+}
 function pick(e, el) {
   e.preventDefault();
   document.activeElement?.blur();
@@ -227,7 +242,7 @@ function follow(e) {
 }
 function render() {
   if (document.activeElement?.className === 'word') return; // 入力中は画面を作り直さない
-  const playing = view === 'room' && S.status === 'play';
+  const playing = view === 'room' && S.status !== 'lobby' && !(pending && S.host === S.me && S.status === 'result');
   $('app').classList.toggle('play', playing);
   let h = playing ? '' : '<h1>ito</h1>';
   if (view === 'top') h += btn('ゲームを始める', "go('create')") + btn('ルームに参加する', "go('join')") + btn('ルール説明', "go('rule')", 'sub');
@@ -263,10 +278,11 @@ function room() {
   } else {
     const right = S.cards.map(c => c.num).sort((a, b) => a - b);
     const hit = S.cards.filter((c, i) => c.num === right[i]).length;
-    const ok = hit === right.length;
-    h += `<h2>${ok ? '🎉 成功！' : '失敗…'}</h2><p>正解率 ${right.length ? Math.round(hit / right.length * 100) : 0}%<br>正解：${right.join(' → ')}</p><p>並べた順（赤枠が間違い）</p><ul class="line">` +
-      S.cards.map((c, i) => `<li class="${c.num === right[i] ? '' : 'ng'}">${card(c.num, 'mini')}<span>${names[c.uid]}　${esc(c.hint || '')}</span></li>`).join('') + '</ul>' +
-      (host ? ownInput() + btn('次のお題を確認する', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p>ホストの操作を待っています</p>');
+    const all = S.cards.every(c => shown.has(c.id));
+    const face = (c, i) => `<span class="piece${c.id === fresh ? ' flip' : ''}" onclick="flip(${c.id})">${shown.has(c.id) ? card(c.num, all && c.num !== right[i] ? 'ng' : '') : '<b class="card back"></b>'}${c.hint ? `<b class="memo">${esc(c.hint)}</b>` : ''}<small>${names[c.uid]}</small></span>`;
+    h += `<p class="say">${all ? `${hit === right.length ? '🎉 成功！' : '失敗…'} 正解率 ${right.length ? Math.round(hit / right.length * 100) : 0}%` : 'カードをタップしてめくろう'}</p><div class="stage"><div id="table">${S.cards.map(face).join('')}</div></div>`;
+    if (all) h += `<p class="say">正解：${right.join(' → ')}</p>` +
+      (host ? ownInput() + btn('次のお題を確認する', 'start()') + btn('設定を変更する', "act('lobby')", 'sub') : '<p class="say">ホストの操作を待っています</p>');
   }
   return h + leave;
 }
